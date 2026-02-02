@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Social Handle Intake</title>
+    <style>
+        body {
+            font-family: Inter, Arial, sans-serif;
+            background: #f7f7f7;
+            padding: 40px;
+        }
+
+        .card {
+            max-width: 520px;
+            margin: auto;
+            background: #fff;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+        }
+
+        h2 {
+            margin-bottom: 10px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 14px;
+            font-size: 15px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            margin-bottom: 16px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            background: #94a3b8;
+        }
+
+        .status {
+            margin-top: 14px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <h2>Submit Social Handle</h2>
+        <p>Paste a TikTok, Instagram, YouTube, or Spotify link or handle.</p>
+
+        <input type="text" id="handleInput" placeholder="@username or https://www.tiktok.com/@username" />
+
+        <button id="submitBtn">Submit</button>
+
+        <div class="status" id="status"></div>
+    </div>
+
+    <script>
+        const MAKE_WEBHOOK_URL = "https://hook.eu1.make.com/09yif8gejb0lbqh7modlixjoh23kolf5";
+
+        const input = document.getElementById("handleInput");
+        const button = document.getElementById("submitBtn");
+        const status = document.getElementById("status");
+
+        function detectPlatform(value) {
+            const v = value.toLowerCase();
+
+            if (v.includes("tiktok.com")) return "tiktok";
+            if (v.includes("instagram.com")) return "instagram";
+            if (v.includes("youtube.com") || v.includes("youtu.be")) return "youtube";
+            if (v.includes("spotify.com")) return "spotify";
+
+            if (v.startsWith("@")) return "unknown_handle";
+
+            return "unknown";
+        }
+
+        function extractHandle(value, platform) {
+            let clean = value.trim();
+
+            if (clean.startsWith("@")) {
+                return clean.replace("@", "");
+            }
+
+            try {
+                const url = new URL(clean);
+
+                if (platform === "tiktok") {
+                    return url.pathname.split("@")[1]?.split("/")[0];
+                }
+
+                if (platform === "instagram") {
+                    return url.pathname.split("/").filter(Boolean)[0];
+                }
+
+                if (platform === "youtube") {
+                    return url.pathname.replace("/", "");
+                }
+
+                return clean;
+            } catch {
+                return clean;
+            }
+        }
+
+        function generateRunId() {
+            return "run_" + new Date().toISOString().slice(0, 10).replace(/-/g, "") + "_" + Math.floor(Math.random() * 100000);
+        }
+
+        button.addEventListener("click", async () => {
+            const rawInput = input.value.trim();
+
+            if (!rawInput) {
+                status.textContent = "Please enter a handle or URL.";
+                return;
+            }
+
+            const platform = detectPlatform(rawInput);
+            const handle = extractHandle(rawInput, platform);
+
+            const payload = {
+                input_raw: rawInput,
+                platform: platform,
+                handle: handle,
+                run_id: generateRunId(),
+                submitted_at: new Date().toISOString()
+            };
+
+            button.disabled = true;
+            status.textContent = "Submitting…";
+
+            try {
+                const res = await fetch(MAKE_WEBHOOK_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) throw new Error("Request failed");
+
+                status.textContent = "Submitted successfully.";
+                input.value = "";
+            } catch (err) {
+                status.textContent = "Submission failed. Please try again.";
+            } finally {
+                button.disabled = false;
+            }
+        });
+    </script>
+
+</body>
+
+</html>
